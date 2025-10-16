@@ -1,0 +1,130 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>えむしの禁酒期間管理ツール</title>
+<style>
+  :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{margin:20px;line-height:1.45;text-align:center}
+  h1{font-size:28px;margin:0 0 6px}
+  .display-hours{font-size:56px;font-weight:900;margin:6px 0 4px}
+  .display-breakdown{font-size:16px;opacity:.85;margin-bottom:24px}
+  .section{margin:26px 0}
+  .title{font-weight:700;margin-bottom:10px}
+  .controls{display:inline-flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+  input[type=number]{width:6em;padding:6px;text-align:right}
+  .grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  button{padding:10px 14px;border:1px solid #333;background:#f6f6f6;cursor:pointer;text-align:center;min-width:130px}
+  button:active{transform:translateY(1px)}
+  .btn-line1{display:block;font-weight:600}
+  .btn-line2{display:block;font-size:12px;opacity:.85}
+  .log{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;max-height:200px;overflow:auto;padding:6px;background:#fafafa;text-align:left;white-space:pre}
+</style>
+</head><body>
+<h1>♡えむしの禁酒期間♡</h1>
+<div id="displayHours" class="display-hours" aria-live="polite">0時間</div>
+<div id="displayBreakdown" class="display-breakdown">0か月 0週 0日 0時間</div>
+
+<div class="section">
+  <div class="title">任意セット</div>
+  <div class="controls">
+    <label>月: <input id="setMonths" type="number" min="0" step="1" value="0"></label>
+    <label>週: <input id="setWeeks" type="number" min="0" step="1" value="0"></label>
+    <label>日: <input id="setDays" type="number" min="0" step="1" value="0"></label>
+    <label>時間: <input id="setHours" type="number" min="0" step="1" value="0"></label>
+    <button id="btnSet">セット</button>
+    <button id="btnZero">リセット</button>
+  </div>
+</div>
+
+<div class="section">
+  <div class="title">期間追加（加算）</div>
+  <div class="grid">
+    <button data-minutes="+360" data-label="しらすたらぱい"><span class="btn-line1">しらすたらぱい</span><span class="btn-line2">（＋6時間）</span></button>
+    <button data-minutes="+600" data-label="1000pt"><span class="btn-line1">1000pt</span><span class="btn-line2">（＋10時間）</span></button>
+  </div>
+</div>
+
+<div class="section">
+  <div class="title">救済（減算）</div>
+  <div id="minusButtons" class="grid"></div>
+</div>
+
+<div class="section">
+  <div class="title">操作ログ</div>
+  <div id="log" class="log" aria-live="polite"></div>
+</div>
+
+<script>
+(function(){
+var totalMinutes=0, DAYS_PER_MONTH=30;
+var elH=document.getElementById('displayHours'),
+    elB=document.getElementById('displayBreakdown'),
+    elLog=document.getElementById('log');
+
+function R(){var hrs=Math.floor(totalMinutes/60); elH.textContent=hrs+'時間';
+  var D=60*24,W=60*24*7,M=D*DAYS_PER_MONTH;
+  var mo=Math.floor(totalMinutes/M);
+  var rM=totalMinutes%M;
+  var w=Math.floor(rM/W), rW=rM%W;
+  var d=Math.floor(rW/D), rD=rW%D;
+  var h=Math.floor(rD/60);
+  elB.textContent=mo+'か月 '+w+'週 '+d+'日 '+h+'時間';
+}
+
+function wdisp(s){var w=0; for(var i=0;i<s.length;i++){w+= (s.codePointAt(i)<=0xFF?1:2);} return w;}
+function padR(s,n){var d=wdisp(s); return d>=n?s:(s+' '.repeat(n-d));}
+
+function brk(mins){var D=60*24,W=60*24*7,M=D*DAYS_PER_MONTH;
+  var mo=Math.floor(mins/M), rM=mins%M, w=Math.floor(rM/W), rW=rM%W, d=Math.floor(rW/D), rD=rW%D, h=Math.floor(rD/60);
+  return mo+'か月'+w+'週'+d+'日'+h+'時間';
+}
+
+function logLine(delta,label,setFlag){
+  var C1=16, C2=22, c1='';
+  if(setFlag){ c1='=' } else {
+    var s=(delta>=0?'+':'-'), a=Math.abs(delta), h=Math.floor(a/60);
+    c1 = s + String(h).padStart(3,' ') + '時間';
+  }
+  c1 = padR(c1,C1);
+  var c2 = padR(String(label||''),C2);
+  var th = Math.floor(totalMinutes/60);
+  var line = c1+'  '+c2+' → 合計 '+th+'時間（'+brk(totalMinutes)+'）';
+  var d=document.createElement('div'); d.textContent=line; elLog.prepend(d);
+}
+
+function apply(delta,label){ totalMinutes=Math.max(0,totalMinutes+delta); R(); logLine(delta,label,false); }
+
+document.getElementById('btnSet').addEventListener('click',function(){
+  var mo=parseInt(document.getElementById('setMonths').value||'0',10),
+      w =parseInt(document.getElementById('setWeeks').value ||'0',10),
+      d =parseInt(document.getElementById('setDays').value  ||'0',10),
+      h =parseInt(document.getElementById('setHours').value ||'0',10);
+  totalMinutes=Math.max(0,(((mo*DAYS_PER_MONTH + w*7 + d)*24 + h)*60));
+  R(); logLine(0,'セット',true);
+});
+
+document.getElementById('btnZero').addEventListener('click',function(){
+  totalMinutes=0; R(); logLine(0,'リセット',true);
+});
+
+[].forEach.call(document.querySelectorAll('[data-minutes]'),function(btn){
+  btn.addEventListener('click',function(){
+    var delta=parseInt(btn.getAttribute('data-minutes'),10);
+    var label=btn.getAttribute('data-label')||(btn.textContent||'').split('\n')[0].trim();
+    apply(delta,label);
+  });
+});
+
+var wrap=document.getElementById('minusButtons');
+[200,500,1000,3000,5000,7000,10000,30000].forEach(function(pt){
+  var h=Math.floor(pt/100);
+  var b=document.createElement('button');
+  b.setAttribute('data-label',pt+'pt');
+  b.innerHTML='<span class="btn-line1">'+pt+'pt</span><span class="btn-line2">（−'+h+'時間）</span>';
+  b.addEventListener('click',function(){ apply(-h*60,pt+'pt'); });
+  wrap.appendChild(b);
+});
+
+R();
+})();
+</script>
+</body></html>
